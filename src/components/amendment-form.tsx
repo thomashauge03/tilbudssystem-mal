@@ -65,6 +65,30 @@ const AVSLAG_MAATE_TEKST: Record<string, string> = {
   epost: "på e-post",
 };
 
+/**
+ * Feltene som hentes fra tilbudet. Både lista i «Knytt til tilbud» og
+ * tilbudet man kommer fra henter de samme, så det ikke spiller noen rolle
+ * hvilken vei man går inn: kunden, prosjektlederen og prosjektet skal følge
+ * med uansett.
+ */
+const TILBUD_FELT =
+  "id, offer_number, title, customer_name, customer_email, our_ref, project_id, project_number, status, projects(project_number, name)";
+
+/**
+ * Det en endring arver fra tilbudet sitt. Tilbudets «Vår referanse» er den
+ * samme personen som står som prosjektleder på endringen.
+ */
+function fraTilbud(o: any) {
+  const proj = o.projects;
+  return {
+    project_id: (o.project_id as string | null) ?? null,
+    project_ref: String(o.project_number || proj?.project_number || proj?.name || ""),
+    internal_description: (o.title as string) ?? "",
+    customer_email: (o.customer_email as string) ?? "",
+    project_manager: (o.our_ref as string) ?? "",
+  };
+}
+
 function empty(): AState {
   return {
     amendment_number: "", offer_id: null, project_id: null, project_ref: "", internal_description: "",
@@ -114,7 +138,7 @@ export function AmendmentForm({ amendmentId, initialOfferId, initialProjectId, i
     queryFn: async () => {
       const { data } = await supabase
         .from("offers")
-        .select("id, offer_number, title, customer_name, project_number, status")
+        .select(TILBUD_FELT)
         .eq("tenant_id", tenantId!)
         .in("status", [OFFER_SENT, ...OFFER_WON_STATUSES])
         .order("offer_number", { ascending: false })
@@ -135,7 +159,7 @@ export function AmendmentForm({ amendmentId, initialOfferId, initialProjectId, i
     queryFn: async () => {
       const { data } = await supabase
         .from("offers")
-        .select("id, offer_number, title, customer_name, project_number, status")
+        .select(TILBUD_FELT)
         .eq("id", a.offer_id!)
         .maybeSingle();
       return data;
@@ -179,7 +203,7 @@ export function AmendmentForm({ amendmentId, initialOfferId, initialProjectId, i
     queryFn: async () => {
       const { data, error } = await supabase
         .from("offers")
-        .select("id, offer_number, title, our_ref, project_id, project_number, customer_email, projects(project_number, name)")
+        .select(TILBUD_FELT)
         .eq("id", initialOfferId!)
         .single();
       if (error) throw error;
@@ -215,22 +239,20 @@ export function AmendmentForm({ amendmentId, initialOfferId, initialProjectId, i
       }
 
       if (initialOfferId && initialOffer) {
-        const proj = initialOffer.projects;
+        const fra = fraTilbud(initialOffer);
         setA({
           ...empty(),
+          ...fra,
           offer_id: initialOffer.id,
-          project_id: initialProjectId ?? initialOffer.project_id ?? null,
+          project_id: initialProjectId ?? fra.project_id,
           // Kom prosjektreferansen med i lenken, er det den som gjelder: den er
           // skrevet av en som satt med denne endringen, mens tilbudets
           // prosjektnummer kan være tomt — og referansen er det løpenummeret
           // regnes ut av.
-          project_ref: initialProjectRef || initialOffer.project_number || proj?.project_number || proj?.name || "",
-          internal_description: initialOffer.title ?? "",
-          customer_email: initialOffer.customer_email ?? "",
-          // Tilbudets "Vår referanse" er den samme personen som står som
-          // prosjektleder på endringen. Mangler den, brukes standardreferansen
+          project_ref: initialProjectRef || fra.project_ref,
+          // Mangler «Vår referanse» på tilbudet, brukes standardreferansen
           // fra innstillingene.
-          project_manager: initialOffer.our_ref || standardRef(appSettings?.our_refs)?.name || "",
+          project_manager: fra.project_manager || standardRef(appSettings?.our_refs)?.name || "",
         });
         setInit(true);
         return;
@@ -492,12 +514,34 @@ export function AmendmentForm({ amendmentId, initialOfferId, initialProjectId, i
     if (id === "__none") { setA((p) => ({ ...p, offer_id: null })); return; }
     const o = (offers ?? []).find((x: any) => x.id === id);
     if (!o) return;
-    setA((p) => ({
-      ...p,
-      offer_id: o.id,
-      project_ref: p.project_ref || o.project_number || String(o.offer_number),
-      internal_description: p.internal_description || o.title || "",
-    }));
+    // Endringen hører til tilbudet, så kunden, prosjektlederen og prosjektet
+    // hentes derfra og skal ikke måtte byttes for hånd. Før ble bare
+    // referansen og beskrivelsen fylt inn, og bare når de var tomme — kravet
+    // ble liggende med feil eller ingen kunde-e-post og prosjektleder.
+    //
+    // Mangler tilbudet en verdi, beholdes det som står, men bare om det ikke
+    // kom fra et annet tilbud. Ellers ville kunde-e-posten fra tilbudet man
+    // byttet bort fra, fulgt med — og kravet gått til feil kunde.
+    const fra = fraTilbud(o);
+    setA((p) => {
+      const arv = !p.offer_id;
+      const forrige = p.offer_id ? (offers ?? []).find((x: any) => x.id === p.offer_id) : undefined;
+      const beskrivelse = p.internal_description ?? "";
+      return {
+        ...p,
+        offer_id: o.id,
+        project_id: fra.project_id ?? (arv ? p.project_id : null),
+        project_ref: fra.project_ref || (arv ? p.project_ref : "") || String(o.offer_number),
+        customer_email: fra.customer_email || (arv ? p.customer_email : ""),
+        project_manager: fra.project_manager || p.project_manager || standardRef(appSettings?.our_refs)?.name || "",
+        // Beskrivelsen er den eneste man gjerne skriver selv. Den byttes bare
+        // når den er tom eller fortsatt er tittelen på forrige tilbud.
+        internal_description:
+          !beskrivelse.trim() || beskrivelse === (forrige?.title ?? "")
+            ? fra.internal_description
+            : beskrivelse,
+      };
+    });
   };
 
   const addLine = () => { userEditedRef.current = true; setLines((p) => [...p, { sort_order: p.length, description: "", quantity: 1, unit: "stk", unit_price: 0 }]); };

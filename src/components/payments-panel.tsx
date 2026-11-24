@@ -35,15 +35,35 @@ const SENDT_STIL =
   "border-violet-300 bg-violet-50 text-violet-800 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-300";
 
 /**
- * Merket på delordren. En fakturert ordre som er sendt til kunden, står som
- * «Sendt»: det er det neste som skjer etter fakturert, og det anleggslederen
- * vil vite er om kunden har fått fakturaen. Betalt og kreditert sier mer enn
- * sendt, så de beholder sitt eget merke.
+ * Merket på delordren sier hvor langt fakturaen har kommet: ordre, fakturert,
+ * sendt til kunden eller kreditert. Om den er betalt, står for seg i
+ * betaling() under — en sendt faktura kan være både betalt og ubetalt.
  */
 function merke(p: { tripletex_status?: string | null; tripletex_sendt?: string | null }) {
   const status = p.tripletex_status as Tripletexstatus;
-  if (status === "fakturert" && p.tripletex_sendt) return { tekst: "Sendt", stil: SENDT_STIL };
+  const fakturert = status === "fakturert" || status === "delvis_betalt" || status === "betalt";
+  if (fakturert && p.tripletex_sendt) return { tekst: "Sendt", stil: SENDT_STIL };
+  if (fakturert) return { tekst: STATUS_TEKST.fakturert, stil: STATUS_STIL.fakturert };
   return { tekst: STATUS_TEKST[status] ?? p.tripletex_status ?? "", stil: STATUS_STIL[status] ?? "" };
+}
+
+/**
+ * Om kunden har betalt fakturaen, slik Tripletex ser det. Bare til
+ * informasjon: appen regner pengene som inne fra fakturaen er sendt, og
+ * denne teksten endrer ingen tall. Uten faktura, eller når den er kreditert,
+ * er det ingenting å si.
+ */
+function betaling(p: { tripletex_status?: string | null }) {
+  switch (p.tripletex_status) {
+    case "betalt":
+      return { tekst: "Betalt", stil: "text-green-700 dark:text-green-400" };
+    case "delvis_betalt":
+      return { tekst: "Delvis betalt", stil: "text-amber-700 dark:text-amber-400" };
+    case "fakturert":
+      return { tekst: "Ikke betalt", stil: "text-amber-700 dark:text-amber-400" };
+    default:
+      return null;
+  }
 }
 
 const getToday = () => new Date().toISOString().slice(0, 10);
@@ -240,6 +260,14 @@ export function PaymentsPanel({
                         {p.tripletex_status && (
                           <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${merke(p).stil}`}>
                             {merke(p).tekst}
+                          </span>
+                        )}
+                        {betaling(p) && (
+                          <span
+                            className={`text-xs font-medium ${betaling(p)!.stil}`}
+                            title="Fra Tripletex. Bare til informasjon — endrer ingen tall i appen."
+                          >
+                            {betaling(p)!.tekst}
                           </span>
                         )}
                       </>

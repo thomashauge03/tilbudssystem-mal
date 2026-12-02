@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LogOut, Settings, ChevronDown, Smartphone } from "lucide-react";
+import { LogOut, Settings, ChevronDown, Smartphone, KeyRound } from "lucide-react";
 import { useTheme, THEME_OPTIONS } from "@/hooks/use-theme";
 
 const BASE_LINKS = [
@@ -176,6 +176,12 @@ export function AppNav() {
                 <Link to="/settings" className="flex items-center">
                   <Settings className="mr-2 h-4 w-4" />
                   Innstillinger
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className="cursor-pointer">
+                <Link to="/bytt-passord" className="flex items-center">
+                  <KeyRound className="mr-2 h-4 w-4" />
+                  Bytt passord
                 </Link>
               </DropdownMenuItem>
             </DropdownMenuGroup>

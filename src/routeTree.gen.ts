@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AdmkostRouteImport } from './routes/admkost'
 import { Route as AnbudRouteImport } from './routes/anbud'
+import { Route as ByttPassordRouteImport } from './routes/bytt-passord'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as KunderRouteImport } from './routes/kunder'
 import { Route as LoginRouteImport } from './routes/login'
@@ -56,6 +57,11 @@ const AdmkostRoute = AdmkostRouteImport.update({
 const AnbudRoute = AnbudRouteImport.update({
   id: '/anbud',
   path: '/anbud',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ByttPassordRoute = ByttPassordRouteImport.update({
+  id: '/bytt-passord',
+  path: '/bytt-passord',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -184,6 +190,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/admkost': typeof AdmkostRoute
   '/anbud': typeof AnbudRoute
+  '/bytt-passord': typeof ByttPassordRoute
   '/dashboard': typeof DashboardRoute
   '/kunder': typeof KunderRoute
   '/login': typeof LoginRoute
@@ -214,6 +221,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/admkost': typeof AdmkostRoute
   '/anbud': typeof AnbudRoute
+  '/bytt-passord': typeof ByttPassordRoute
   '/dashboard': typeof DashboardRoute
   '/kunder': typeof KunderRoute
   '/login': typeof LoginRoute
@@ -245,6 +253,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/admkost': typeof AdmkostRoute
   '/anbud': typeof AnbudRoute
+  '/bytt-passord': typeof ByttPassordRoute
   '/dashboard': typeof DashboardRoute
   '/kunder': typeof KunderRoute
   '/login': typeof LoginRoute
@@ -277,6 +286,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admkost'
     | '/anbud'
+    | '/bytt-passord'
     | '/dashboard'
     | '/kunder'
     | '/login'
@@ -307,6 +317,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admkost'
     | '/anbud'
+    | '/bytt-passord'
     | '/dashboard'
     | '/kunder'
     | '/login'
@@ -337,6 +348,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admkost'
     | '/anbud'
+    | '/bytt-passord'
     | '/dashboard'
     | '/kunder'
     | '/login'
@@ -368,6 +380,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AdmkostRoute: typeof AdmkostRoute
   AnbudRoute: typeof AnbudRoute
+  ByttPassordRoute: typeof ByttPassordRoute
   DashboardRoute: typeof DashboardRoute
   KunderRoute: typeof KunderRoute
   LoginRoute: typeof LoginRoute
@@ -422,6 +435,13 @@ declare module '@tanstack/react-router' {
       path: '/anbud'
       fullPath: '/anbud'
       preLoaderRoute: typeof AnbudRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bytt-passord': {
+      id: '/bytt-passord'
+      path: '/bytt-passord'
+      fullPath: '/bytt-passord'
+      preLoaderRoute: typeof ByttPassordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -600,6 +620,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AdmkostRoute: AdmkostRoute,
   AnbudRoute: AnbudRoute,
+  ByttPassordRoute: ByttPassordRoute,
   DashboardRoute: DashboardRoute,
   KunderRoute: KunderRoute,
   LoginRoute: LoginRoute,

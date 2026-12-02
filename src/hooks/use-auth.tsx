@@ -29,6 +29,14 @@ interface AuthCtx {
   branding: TenantBranding | null;
   refreshBranding: () => Promise<void>;
   authError: string | null;
+  /**
+   * Adminbordet har satt et midlertidig passord, og brukeren må lage sitt eget
+   * før noe annet. Leses fra databasen og ikke fra JWT-en, fordi tokenet ble
+   * utstedt før flagget ble satt.
+   */
+  maByttePassord: boolean;
+  /** Kalles etter at hm_passord_byttet har gått bra, så porten slipper brukeren videre. */
+  passordByttet: () => void;
   signIn: (email: string, password: string) => Promise<{ error?: string }>;
   signUp: (email: string, password: string) => Promise<{ error?: string }>;
   signOut: () => Promise<void>;
@@ -46,6 +54,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [tenantId, setTenantId] = useState<string | null>(null);
   const [branding, setBranding] = useState<TenantBranding | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [maByttePassord, setMaByttePassord] = useState(false);
+  /**
+   * Hvilken passordsjekk som er den nyeste. updateUser fyrer USER_UPDATED, og
+   * sjekken den starter kan lese flagget før hm_passord_byttet har fjernet det.
+   * Uten denne telleren ville det gamle svaret komme sist og sende brukeren
+   * tilbake til bytt-passord-siden rett etter et vellykket bytte.
+   */
+  const passordSjekkRef = useRef(0);
 
   // C2: cancel flag prevents stale async results from applying after unmount/sign-out
   const cancelRef = useRef(false);
@@ -71,6 +87,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   };
 
+  const hentPassordFlagg = async () => {
+    const nr = ++passordSjekkRef.current;
+    let svar = false;
+    try {
+      const { data, error } = await supabase.rpc("hm_ma_bytte_passord" as never);
+      // Et feilet kall er ikke et ja: en nettverksglipp skal ikke låse noen ute.
+      svar = !error && data === true;
+    } catch {
+      svar = false;
+    }
+    if (cancelRef.current || nr !== passordSjekkRef.current) return;
+    setMaByttePassord(svar);
+  };
+
+  const passordByttet = () => {
+    // Gjør en sjekk som fortsatt er underveis, til et gammelt svar.
+    passordSjekkRef.current++;
+    setMaByttePassord(false);
+  };
+
   /**
    * @param stille Hent rollen uten å slå på roleLoading.
    *
@@ -91,6 +127,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .eq("user_id", userId)
           .single(),
         supabase.rpc("is_platform_admin" as never),
+        // Inne i samme venting, så porten vet svaret før den slipper noen inn.
+        hentPassordFlagg(),
       ]);
 
       if (cancelRef.current) return;
@@ -143,6 +181,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         sisteBrukerRef.current = null;
         setRole(null);
         setIsPlatformAdmin(false);
+        passordByttet();
         setTenantId(null);
         setBranding(null);
         setAuthError(null);
@@ -203,6 +242,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       branding,
       refreshBranding,
       authError,
+      maByttePassord,
+      passordByttet,
       signIn, signUp, signOut,
     }}>
       {children}

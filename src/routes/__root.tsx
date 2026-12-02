@@ -85,10 +85,11 @@ function NoTenantPage({ email, signOut }: { email: string; signOut: () => void }
 }
 
 function AppShell() {
-  const { user, loading, roleLoading, hasTenant, signOut, branding } = useAuth();
+  const { user, loading, roleLoading, hasTenant, signOut, branding, maByttePassord } = useAuth();
   const path = useRouterState({ select: (r) => r.location.pathname });
   const searchStr = useRouterState({ select: (r) => r.location.searchStr });
   const isPublic = path === "/login" || path.startsWith("/signer");
+  const erByttPassord = path === "/bytt-passord";
 
   // Sett primærfarge basert på tenant-branding
   useEffect(() => {
@@ -156,6 +157,15 @@ function AppShell() {
     return <Navigate to="/login" search={next && next !== "/" ? { next } : {}} />;
   }
   if (isPublic) return <Outlet />;
+
+  // Midlertidig passord fra adminbordet: eget passord først, før firma-sjekken,
+  // for byttet trenger ikke noe firma. Siden selv slipper forbi, ellers blir det
+  // en evig omdirigering. Stien følger med, så dyplenken åpnes etterpå.
+  if (maByttePassord) {
+    if (erByttPassord) return <Outlet />;
+    const next = tryggNeste(path + searchStr);
+    return <Navigate to="/bytt-passord" search={next && next !== "/" ? { next } : {}} />;
+  }
 
   if (!hasTenant) {
     return <NoTenantPage email={user?.email ?? ""} signOut={signOut} />;

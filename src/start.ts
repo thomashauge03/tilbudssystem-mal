@@ -1,9 +1,10 @@
 import { createStart, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
+import { erVanligKast, meldServerfeil } from "./lib/meld-serverfeil";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 
-const errorMiddleware = createMiddleware().server(async ({ next }) => {
+const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
   try {
     return await next();
   } catch (error) {
@@ -11,6 +12,7 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
       throw error;
     }
     console.error(error);
+    await meldServerfeil(error, request);
     return new Response(renderErrorPage(), {
       status: 500,
       headers: { "content-type": "text/html; charset=utf-8" },
@@ -18,7 +20,18 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   }
 });
 
+// Feil i serverfunksjonene går ikke gjennom errorMiddleware: de sendes
+// tilbake til nettleseren som svar. Her meldes de til adminbordet først.
+const feilmeldingMiddleware = createMiddleware({ type: "function" }).server(async ({ next }) => {
+  try {
+    return await next();
+  } catch (error) {
+    if (!erVanligKast(error)) await meldServerfeil(error);
+    throw error;
+  }
+});
+
 export const startInstance = createStart(() => ({
-  functionMiddleware: [attachSupabaseAuth],
+  functionMiddleware: [feilmeldingMiddleware, attachSupabaseAuth],
   requestMiddleware: [errorMiddleware],
 }));
